@@ -1,0 +1,44 @@
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # 表单会提交 base64 签名图片，默认 1m 不够
+    client_max_body_size 20m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/json application/javascript application/x-javascript text/xml application/xml application/xml+rss image/svg+xml;
+
+    # 所有接口请求转发到后端；${API_UPSTREAM} 在容器启动时注入
+    # ^~ 保证 /api/ 优先于下面的静态资源正则匹配
+    location ^~ /api/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    # 带 hash 的构建产物可以长期缓存
+    location ~* \.(?:js|css|png|jpe?g|gif|ico|svg|woff2?|ttf|eot|map)$ {
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # 入口文件不缓存，避免更新后仍加载旧资源清单
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
+    # Vue 单页应用路由回退
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

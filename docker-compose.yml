@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: matrix-work-num-sys-web:latest
+    ports:
+      - "8080:80"
+    environment:
+      # 默认指向宿主机上由 PyCharm 运行的后端（9528 端口）
+      API_UPSTREAM: ${API_UPSTREAM:-http://host.docker.internal:9528}
+    extra_hosts:
+      # Linux 下解析 host.docker.internal
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
