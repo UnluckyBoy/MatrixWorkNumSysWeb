@@ -93,20 +93,6 @@ class NetWork {
     const authToken = token ?? this.token
     return authToken ? `${full}?token=${encodeURIComponent(authToken)}` : full
   }
-
-  /**
-   * 审核专用请求：使用独立实例，不注入管理员令牌，也不在 401 时触发管理员登录弹窗。
-   * 审核鉴权完全依赖 URL 中的专属链接令牌。
-   */
-  private readonly reviewHttp: AxiosInstance = axios.create({ baseURL: '/api', timeout: 30000 })
-
-  reviewGet<T = unknown>(url: string, params?: Record<string, unknown>): Promise<T> {
-    return this.reviewHttp.get(url, { params }) as unknown as Promise<T>
-  }
-
-  reviewPost<T = unknown>(url: string, data?: unknown): Promise<T> {
-    return this.reviewHttp.post(url, data) as unknown as Promise<T>
-  }
 }
 
 export const network = new NetWork()

@@ -28,12 +28,6 @@ const loading = ref(false)
 const detailVisible = ref(false)
 const detail = ref<EventRecord | null>(null)
 
-function statusType(status?: string): 'success' | 'warning' | 'info' | 'danger' {
-  if (status === '已完成') return 'success'
-  if (status?.startsWith('已退回')) return 'danger'
-  return 'warning'
-}
-
 const detailFields = computed<DetailField[]>(() => {
   const record = detail.value
   if (!record) return []
@@ -172,15 +166,10 @@ watch([page, pageSize], () => load())
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ fmt(row.created_at) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="150">
-        <template #default="{ row }">
-          <el-tag class="status-tag" :type="statusType(row.status)" effect="light">{{ row.status }}</el-tag>
-        </template>
-      </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-          <el-button link type="primary" :disabled="row.current_level !== 'done'" @click="download(row)">下载 PDF</el-button>
+          <el-button link type="primary" @click="download(row)">下载 PDF</el-button>
           <el-button link type="danger" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -191,7 +180,7 @@ watch([page, pageSize], () => load())
       <div v-for="row in items" :key="row.id" class="record-card">
         <div class="record-card-head">
           <span class="record-card-name">{{ row.name }} · {{ row.department }}</span>
-          <el-tag class="status-tag" :type="statusType(row.status)" effect="light">{{ row.status }}</el-tag>
+          <el-tag class="status-tag" type="success" effect="light">已提交</el-tag>
         </div>
         <div class="record-card-no">{{ row.event_no }}</div>
         <div class="record-card-grid">
@@ -214,7 +203,7 @@ watch([page, pageSize], () => load())
         </div>
         <div class="record-card-actions">
           <el-button size="small" @click="openDetail(row)">查看详情</el-button>
-          <el-button size="small" type="primary" :disabled="row.current_level !== 'done'" @click="download(row)">下载 PDF</el-button>
+          <el-button size="small" type="primary" @click="download(row)">下载 PDF</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </div>
       </div>
@@ -238,11 +227,6 @@ watch([page, pageSize], () => load())
           <div class="detail-item-value">{{ field.value }}</div>
         </div>
       </div>
-      <div v-if="detail" class="detail-status-row">
-        <span>当前状态：</span>
-        <el-tag :type="statusType(detail.status)" effect="light">{{ detail.status }}</el-tag>
-        <span v-if="detail.review_note" class="detail-note">最近审核意见：{{ detail.review_note }}</span>
-      </div>
       <div v-if="detail" class="detail-signatures">
         <div class="detail-signature-item">
           <div class="detail-item-label">申请人签名</div>
@@ -254,35 +238,11 @@ watch([page, pageSize], () => load())
           <img v-if="detail.has_dept_signature" :src="eventSignatureUrl(detail.id, 'dept')" alt="科室负责人签名" />
           <span v-else class="signature-missing">未签名</span>
         </div>
-        <div class="detail-signature-item">
-          <div class="detail-item-label">医务科审核签名</div>
-          <img v-if="detail.has_medical_signature" :src="eventSignatureUrl(detail.id, 'medical')" alt="医务科签名" />
-          <span v-else class="signature-missing">未签名</span>
-        </div>
-        <div class="detail-signature-item">
-          <div class="detail-item-label">院领导审核签名</div>
-          <img v-if="detail.has_leader_signature" :src="eventSignatureUrl(detail.id, 'leader')" alt="院领导签名" />
-          <span v-else class="signature-missing">未签名</span>
-        </div>
       </div>
       <template #footer>
-        <el-button @click="download(detail)" type="primary" :disabled="detail?.current_level !== 'done'">下载 PDF</el-button>
+        <el-button @click="download(detail)" type="primary">下载 PDF</el-button>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
-
-<style scoped>
-.detail-status-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-}
-.detail-note {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-</style>

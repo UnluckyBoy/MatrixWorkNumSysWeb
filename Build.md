@@ -29,7 +29,64 @@ sh install.sh
 curl http://127.0.0.1:9528/api/health    # 后端健康
 #页面访问 http://<服务器IP>:9529，防火墙只需放行 9529；9528 走容器内网通信，不必对公网开放。要改数据库地址/密码或端口，在服务器编辑 .env（由 .env.server 复制而来）。
 
-# 只更新前端
+# 单独更新前端
 cd /opt/matrix
 docker load -i matrix-web.tar
 docker compose -f docker-compose.server.yml up -d --force-recreate --no-deps web
+
+# 单独更新后端
+cd /opt/matrix
+docker load -i matrix-api.tar
+docker compose -f docker-compose.server.yml up -d --force-recreate --no-deps api
+
+# 双更--->>>前后端更新本机打包（VS Code / PyCharm 终端）
+# 前端
+cd E:\MatrixProjects\MatrixWorkNumSys\MatrixWorkNumSysWeb
+.\build-image.ps1
+
+# 后端
+cd E:\MatrixProjects\MatrixWorkNumSys\MatrixWorkNumSysServer
+.\build-image.ps1
+服务器是 ARM 架构就都加 -Platform linux/arm64。产出 matrix-web.tar 和 matrix-api.tar，拷到服务器同一目录（就是你之前 sh install.sh 的那个目录）。
+
+# 服务器更新（openEuler）
+cd /opt/matrix        # 换成你的实际部署目录
+docker load -i matrix-api.tar
+docker load -i matrix-web.tar
+docker compose -f docker-compose.server.yml up -d --force-recreate
+# --force-recreate 强制用新镜像重建两个容器。千万别用 docker compose restart——restart 只是重启旧容器，还是跑旧镜像，代码不会更新
+# 什么时候才需要重跑 pack-config.ps1
+# 添加到对话放大下载场景是否重跑
+# 只改业务代码（本次）                                                  ❌ 不用
+# 改了docker-compose.server.yml 或端口                                  ✅ 要
+# 改了.env.example 里的 MySQL 配置                                      ✅ 要
+# 改了install.sh                                                        ✅ 要
+# 需要把本地新增的 archives 归档迁到服务器（或单独拷 archives 目录）     ✅ 要
+
+
+# 证书设置（在服务器端）
+cd /opt/matrix
+mkdir -p certs
+cd /opt/matrix/certs
+# 将下载证书放进 certs
+cd /opt/matrix/certs
+# 确认 pem 里是完整证书链（正常应输出 2 或 3）
+grep -c "BEGIN CERTIFICATE" xxxx.pem
+
+# 复制成 Nginx 配置要求的固定文件名
+cp xxxx.key privkey.pem
+cp xxxx.pem fullchain.pem
+chmod 600 privkey.pem
+
+# ***如果 grep -c 输出是 1 ***
+cat xxxx.pem ca-bundle.pem > fullchain.pem
+
+cd /opt/matrix
+docker compose -f docker-compose.server.yml up -d --force-recreate web
+
+# 证书是否为你的域名（应显示 xcx.你的域名 和有效期）
+echo | openssl s_client -connect 127.0.0.1:9529 -servername xcx.你的域名 2>/dev/null | openssl x509 -noout -subject -dates
+
+# 容器内 HTTPS 是否正常
+curl -k https://127.0.0.1:9529/ -I
+# 第一行能显示你域名、第二行返回 200，就成了。最后浏览器开 https://域名:9527 确认

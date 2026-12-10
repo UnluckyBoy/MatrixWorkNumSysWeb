@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
-import { submitApplication } from '../api'
+import { submitApplication, pdfUrl } from '../api'
 import SignaturePad from '../components/SignaturePad.vue'
 import { phoneRules } from '../utils/validation'
-import type { ApplicationForm, ApplicationSubmissionResult } from '../types'
+import type {
+  ApplicationForm,
+  ApplicationSubmissionResult,
+  SignatureKind,
+} from '../types'
+import { MatrixWebConfig } from '../utils/MatrixWebConfig.ts'
 
 const emit = defineEmits<{
   (event: 'submitted'): void
@@ -16,14 +21,12 @@ const successVisible = ref(false)
 const successRecord = ref<ApplicationSubmissionResult | null>(null)
 
 const signatureVisible = ref(false)
-const signatureTitle = '申请人签名'
-
-const departmentOptions = [
-  '内科', '外科', '儿科', '妇产科', '急诊科', '重症医学科', '护理部',
-  '药学部', '检验科', '放射科', '超声科', '医务科', '信息科', '行政办公室',
-]
-const educationOptions = ['博士研究生', '硕士研究生', '本科', '大专', '中专', '其他']
-
+const activeSignature = ref<SignatureKind>('applicant')
+const signatureTitle = computed(() =>
+  activeSignature.value === 'applicant' ? '申请人签名' : '科室负责人签名',
+)
+const departmentOptions = MatrixWebConfig.getDepartOptions();
+const educationOptions = MatrixWebConfig.getEducation();
 const form = reactive<ApplicationForm>({
   name: '',
   gender: '',
@@ -37,8 +40,9 @@ const form = reactive<ApplicationForm>({
   hire_date: '',
   license_no: '',
   applicant_signature: '',
+  dept_head_signature: '',
   sign_date: '',
-})
+});
 
 const rules: FormRules = {
   name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
@@ -47,22 +51,26 @@ const rules: FormRules = {
     { required: true, message: '请输入身份证号', trigger: 'blur' },
     { min: 15, max: 18, message: '身份证号长度应为 15-18 位', trigger: 'blur' },
   ],
-  department: [{ required: true, message: '请选择或输入申请科室', trigger: 'change' }],
+  department: [{ required: true, message: '请选择申请科室', trigger: 'change' }],
   position: [{ required: true, message: '请输入岗位/职务', trigger: 'blur' }],
   phone: phoneRules,
   hire_date: [{ required: true, message: '请选择入职日期', trigger: 'change' }],
   applicant_signature: [{ required: true, message: '请填写申请人签名', trigger: 'change' }],
+  dept_head_signature: [{ required: true, message: '请填写科室负责人签名', trigger: 'change' }],
   sign_date: [{ required: true, message: '请选择签署日期', trigger: 'change' }],
 }
 
-function openSignature() {
+function openSignature(kind: SignatureKind) {
+  activeSignature.value = kind
   signatureVisible.value = true
 }
 
 function onSignatureConfirm(dataUrl: string) {
-  form.applicant_signature = dataUrl
+  const prop: 'applicant_signature' | 'dept_head_signature' =
+    activeSignature.value === 'applicant' ? 'applicant_signature' : 'dept_head_signature'
+  form[prop] = dataUrl
   signatureVisible.value = false
-  formRef.value?.validateField('applicant_signature').catch(() => {})
+  formRef.value?.validateField(prop).catch(() => {})
 }
 
 async function handleSubmit() {
@@ -86,6 +94,16 @@ async function handleSubmit() {
   }
 }
 
+function downloadPdf() {
+  if (!successRecord.value) return
+  const link = document.createElement('a')
+  link.href = pdfUrl(successRecord.value.id, successRecord.value.download_token)
+  link.download = `${successRecord.value.app_no}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
 function goRecords() {
   successVisible.value = false
   emit('submitted')
@@ -95,7 +113,7 @@ function goRecords() {
 <template>
   <div class="page-card">
     <h1 class="page-heading">工号申请</h1>
-    <p class="page-desc">请如实填写以下信息，签名与签署日期均为必填项。提交后进入多级审核流程，全部审核通过后自动生成 PDF 并归档。</p>
+    <p class="page-desc">请如实填写以下信息，签名与签署日期均为必填项。</p>
 
     <el-form
       ref="formRef"
@@ -147,10 +165,8 @@ function goRecords() {
             <el-form-item label="申请科室" prop="department">
               <el-select
                 v-model="form.department"
-                placeholder="选择或输入科室"
+                placeholder="选择科室"
                 filterable
-                allow-create
-                default-first-option
                 style="width: 100%"
               >
                 <el-option v-for="item in departmentOptions" :key="item" :label="item" :value="item" />
@@ -201,10 +217,22 @@ function goRecords() {
               <div
                 class="signature-field"
                 :class="{ filled: form.applicant_signature }"
-                @click="openSignature"
+                @click="openSignature('applicant')"
               >
                 <img v-if="form.applicant_signature" :src="form.applicant_signature" alt="申请人签名" />
-                <span v-else>点击手写签名/上传图片</span>
+                <span v-else>点击签名/上传图片</span>
+              </div>
+            </el-form-item>
+          </el-col>
+          <el-col :xs="24" :sm="12" :md="8">
+            <el-form-item label="科室负责人签名" prop="dept_head_signature">
+              <div
+                class="signature-field"
+                :class="{ filled: form.dept_head_signature }"
+                @click="openSignature('dept')"
+              >
+                <img v-if="form.dept_head_signature" :src="form.dept_head_signature" alt="科室负责人签名" />
+                <span v-else>点击签名/上传图片</span>
               </div>
             </el-form-item>
           </el-col>
@@ -254,12 +282,13 @@ function goRecords() {
     >
       <div class="success-panel">
         <el-icon class="success-icon"><CircleCheckFilled /></el-icon>
-        <div class="success-title">申请已提交，进入审核流程</div>
-        <div class="success-sub">将依次由科室负责人、医务科、院领导审核；全部通过后可下载含各级签名的 PDF</div>
+        <div class="success-title">申请已提交并完成归档</div>
+        <div class="success-sub">系统已自动生成含签名的 PDF 申请表，可在申请记录中随时下载</div>
         <div class="success-no">申请编号：{{ successRecord?.app_no }}</div>
       </div>
       <template #footer>
-        <el-button type="primary" @click="goRecords">返回</el-button>
+        <el-button @click="downloadPdf">下载 PDF</el-button>
+        <el-button type="primary" @click="goRecords">查看申请记录</el-button>
       </template>
     </el-dialog>
   </div>

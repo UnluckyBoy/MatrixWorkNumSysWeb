@@ -6,11 +6,10 @@ import {
   fetchApplication,
   fetchDepartments,
   deleteApplication,
-  fetchReviewLinks,
   pdfUrl,
   signatureUrl,
 } from '../api'
-import type { ApplicationRecord, ReviewLevelInfo } from '../types'
+import type { ApplicationRecord } from '../types'
 
 interface DetailField {
   label: string
@@ -30,32 +29,6 @@ const loading = ref(false)
 
 const detailVisible = ref(false)
 const detail = ref<ApplicationRecord | null>(null)
-
-const linksVisible = ref(false)
-const reviewLinks = ref<ReviewLevelInfo[]>([])
-
-function statusType(status?: string): 'success' | 'warning' | 'info' | 'danger' {
-  if (status === '已完成') return 'success'
-  if (status?.startsWith('已退回')) return 'danger'
-  return 'warning'
-}
-
-async function openLinks() {
-  try {
-    const result = await fetchReviewLinks()
-    reviewLinks.value = Object.values(result)
-    linksVisible.value = true
-  } catch {
-    // 请求拦截器已统一提示错误
-  }
-}
-
-function copyLink(url: string) {
-  navigator.clipboard?.writeText(url).then(
-    () => ElMessage.success('链接已复制'),
-    () => ElMessage.warning('复制失败，请手动复制'),
-  )
-}
 
 const detailFields = computed<DetailField[]>(() => {
   const record = detail.value
@@ -191,7 +164,6 @@ watch([page, pageSize], () => load())
       </el-select>
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
-      <el-button type="warning" @click="openLinks">审核链接</el-button>
     </div>
 
     <el-table
@@ -212,15 +184,15 @@ watch([page, pageSize], () => load())
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ fmt(row.created_at) }}</template>
       </el-table-column>
-      <el-table-column label="状态" width="150">
-        <template #default="{ row }">
-          <el-tag class="status-tag" :type="statusType(row.status)" effect="light">{{ row.status }}</el-tag>
+      <el-table-column label="状态" width="90">
+        <template #default>
+          <el-tag class="status-tag" type="success" effect="light">已提交</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openDetail(row)">查看</el-button>
-          <el-button link type="primary" :disabled="row.current_level !== 'done'" @click="download(row)">下载 PDF</el-button>
+          <el-button link type="primary" @click="download(row)">下载 PDF</el-button>
           <el-button link type="danger" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -231,7 +203,7 @@ watch([page, pageSize], () => load())
       <div v-for="row in items" :key="row.id" class="record-card">
         <div class="record-card-head">
           <span class="record-card-name">{{ row.name }} · {{ row.department }}</span>
-          <el-tag class="status-tag" :type="statusType(row.status)" effect="light">{{ row.status }}</el-tag>
+          <el-tag class="status-tag" type="success" effect="light">已提交</el-tag>
         </div>
         <div class="record-card-no">{{ row.app_no }}</div>
         <div class="record-card-grid">
@@ -254,7 +226,7 @@ watch([page, pageSize], () => load())
         </div>
         <div class="record-card-actions">
           <el-button size="small" @click="openDetail(row)">查看详情</el-button>
-          <el-button size="small" type="primary" :disabled="row.current_level !== 'done'" @click="download(row)">下载 PDF</el-button>
+          <el-button size="small" type="primary" @click="download(row)">下载 PDF</el-button>
           <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </div>
       </div>
@@ -278,11 +250,6 @@ watch([page, pageSize], () => load())
           <div class="detail-item-value">{{ field.value }}</div>
         </div>
       </div>
-      <div v-if="detail" class="detail-status-row">
-        <span>当前状态：</span>
-        <el-tag :type="statusType(detail.status)" effect="light">{{ detail.status }}</el-tag>
-        <span v-if="detail.review_note" class="detail-note">最近审核意见：{{ detail.review_note }}</span>
-      </div>
       <div v-if="detail" class="detail-signatures">
         <div class="detail-signature-item">
           <div class="detail-item-label">申请人签名</div>
@@ -294,72 +261,11 @@ watch([page, pageSize], () => load())
           <img v-if="detail.has_dept_signature" :src="signatureUrl(detail.id, 'dept')" alt="科室负责人签名" />
           <span v-else class="signature-missing">未签名</span>
         </div>
-        <div class="detail-signature-item">
-          <div class="detail-item-label">医务科审核签名</div>
-          <img v-if="detail.has_medical_signature" :src="signatureUrl(detail.id, 'medical')" alt="医务科签名" />
-          <span v-else class="signature-missing">未签名</span>
-        </div>
-        <div class="detail-signature-item">
-          <div class="detail-item-label">院领导审核签名</div>
-          <img v-if="detail.has_leader_signature" :src="signatureUrl(detail.id, 'leader')" alt="院领导签名" />
-          <span v-else class="signature-missing">未签名</span>
-        </div>
       </div>
       <template #footer>
-        <el-button @click="download(detail)" type="primary" :disabled="detail?.current_level !== 'done'">下载 PDF</el-button>
+        <el-button @click="download(detail)" type="primary">下载 PDF</el-button>
         <el-button @click="detailVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="linksVisible" title="审核专属链接" width="92%" style="max-width: 720px">
-      <p class="page-desc">将下列链接分别发给对应层级审核人。链接长期有效，请勿外传。</p>
-      <div class="link-list">
-        <div v-for="link in reviewLinks" :key="link.level" class="link-item">
-          <div class="link-label">{{ link.name }}</div>
-          <el-input :model-value="link.url" readonly size="small" />
-          <el-button size="small" @click="copyLink(link.url)">复制</el-button>
-        </div>
-      </div>
-      <template #footer>
-        <el-button type="primary" @click="linksVisible = false">关闭</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
-
-<style scoped>
-.detail-status-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-}
-.detail-note {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-.link-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 12px;
-}
-.link-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.link-label {
-  width: 100px;
-  flex-shrink: 0;
-  font-size: 13px;
-}
-.link-item :deep(.el-input) {
-  flex: 1;
-}
-@media (max-width: 768px) {
-  .link-item { flex-wrap: wrap; }
-  .link-label { width: 100%; }
-}
-</style>

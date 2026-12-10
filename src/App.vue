@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import ApplyForm from './views/ApplyForm.vue'
 import RecordList from './views/RecordList.vue'
 import EventForm from './views/EventForm.vue'
 import EventRecordList from './views/EventRecordList.vue'
-import ReviewCenter from './views/ReviewCenter.vue'
 import AdminLogin from './components/AdminLogin.vue'
 import { verifyAdmin } from './api'
 import { network } from './network/NetWork'
-import type { ReviewLevel } from './types'
 
 type ViewKey = 'apply' | 'event' | 'records' | 'event-records'
 type RecordViewKey = Extract<ViewKey, 'records' | 'event-records'>
@@ -18,25 +16,10 @@ const loginVisible = ref(false)
 const pendingTarget = ref<ViewKey | ''>('')
 const recordsKey = ref(0)
 
-// 审核模式：URL 带 ?review=<level>&token=<token> 时进入，无需登录
-const reviewLevel = ref<ReviewLevel | ''>('')
-const reviewToken = ref('')
-const isReviewMode = computed(() => Boolean(reviewLevel.value && reviewToken.value))
-
 const RECORD_VIEWS: RecordViewKey[] = ['records', 'event-records']
 
 function isRecordView(view: ViewKey | ''): view is RecordViewKey {
   return (RECORD_VIEWS as string[]).includes(view)
-}
-
-function initReviewMode() {
-  const params = new URLSearchParams(window.location.search)
-  const level = params.get('review') || ''
-  const token = params.get('token') || ''
-  if (['dept', 'medical', 'leader'].includes(level) && token) {
-    reviewLevel.value = level as ReviewLevel
-    reviewToken.value = token
-  }
 }
 
 async function navigate(target: ViewKey) {
@@ -94,8 +77,6 @@ function onAuthRequired(): void {
 }
 
 onMounted(() => {
-  initReviewMode()
-  if (isReviewMode.value) return
   window.addEventListener('admin-auth-required', onAuthRequired)
   // 若本地存有令牌，先验证有效性；失效则由拦截器触发登录
   if (network.getToken()) {
@@ -112,13 +93,13 @@ onUnmounted(() => {
 
 <template>
   <div class="app-shell">
-    <header v-if="!isReviewMode" class="app-header">
+    <header class="app-header">
       <div class="header-inner">
         <div class="brand">
-          <div class="brand-mark">医</div>
+          <div class="brand-mark">M</div>
           <div>
-            <div class="brand-title">工号申请系统</div>
-            <div class="brand-sub">医疗机构人员办公工号申请与归档</div>
+            <div class="brand-title">MatrixOASys</div>
+            <div class="brand-sub">Matrix智能办公</div>
           </div>
         </div>
         <nav class="nav">
@@ -159,12 +140,7 @@ onUnmounted(() => {
     </header>
 
     <main class="app-main">
-      <ReviewCenter
-        v-if="isReviewMode"
-        :level="reviewLevel as ReviewLevel"
-        :token="reviewToken"
-      />
-      <Transition v-else name="fade" mode="out-in">
+      <Transition name="fade" mode="out-in">
         <ApplyForm v-if="active === 'apply'" key="apply" @submitted="goRecords" />
         <EventForm v-else-if="active === 'event'" key="event" @submitted="goEventRecords" />
         <RecordList v-else-if="active === 'records'" :key="`records-${recordsKey}`" />
@@ -173,12 +149,12 @@ onUnmounted(() => {
     </main>
 
     <AdminLogin
-      v-if="loginVisible && !isReviewMode"
+      v-if="loginVisible"
       @success="onLoginSuccess"
       @cancel="onLoginCancel"
     />
 
-    <footer v-if="!isReviewMode" class="app-footer">医疗机构人事管理 · 申请经多级审核通过后自动生成 PDF 归档</footer>
+    <footer class="app-footer">© 2026 CloudStudio All rights reserved</footer>
   </div>
 </template>
 
