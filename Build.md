@@ -85,8 +85,9 @@ cd /opt/matrix
 docker compose -f docker-compose.server.yml up -d --force-recreate web
 
 # 证书是否为你的域名（应显示 xcx.你的域名 和有效期）
-echo | openssl s_client -connect 127.0.0.1:9529 -servername xcx.你的域名 2>/dev/null | openssl x509 -noout -subject -dates
+echo | openssl s_client -connect 127.0.0.1:9529 -servername 你的域名 2>/dev/null | openssl x509 -noout -subject -dates
 
 # 容器内 HTTPS 是否正常
 curl -k https://127.0.0.1:9529/ -I
-# 第一行能显示你域名、第二行返回 200，就成了。最后浏览器开 https://域名:9527 确认
+# 第一行能显示域名
+# 第二行返回 200，表示成功
