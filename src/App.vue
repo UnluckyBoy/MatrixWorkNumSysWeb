@@ -1,93 +1,81 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import ApplyForm from './views/ApplyForm.vue'
-import RecordList from './views/RecordList.vue'
-import EventForm from './views/EventForm.vue'
-import EventRecordList from './views/EventRecordList.vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import AdminLogin from './components/AdminLogin.vue'
-import { verifyAdmin } from './api'
-import { network } from './network/NetWork'
+import ThemeSettings from './components/ThemeSettings.vue'
+import { auth, canAccess, logout, refreshIdentity, resetAuth } from './auth'
+import type { UserRole } from './types'
 
-type ViewKey = 'apply' | 'event' | 'records' | 'event-records'
-type RecordViewKey = Extract<ViewKey, 'records' | 'event-records'>
-
-const active = ref<ViewKey>('apply')
+const router = useRouter()
 const loginVisible = ref(false)
-const pendingTarget = ref<ViewKey | ''>('')
-const recordsKey = ref(0)
+const pendingRedirect = ref('')
 
-const RECORD_VIEWS: RecordViewKey[] = ['records', 'event-records']
-
-function isRecordView(view: ViewKey | ''): view is RecordViewKey {
-  return (RECORD_VIEWS as string[]).includes(view)
+interface MenuItem {
+  name: string
+  label: string
+  icon: string
 }
 
-async function navigate(target: ViewKey) {
-  if (isRecordView(target)) {
-    // 进入记录页前先查库实时校验身份；无令牌或已失效则弹登录框
-    if (!network.getToken()) {
-      pendingTarget.value = target
-      loginVisible.value = true
-      return
-    }
-    try {
-      await verifyAdmin()
-    } catch {
-      network.clearToken()
-      pendingTarget.value = target
-      loginVisible.value = true
-      return
-    }
-  }
-  active.value = target
+const MENUS: MenuItem[] = [
+  { name: 'home', label: '主页', icon: 'House' },
+  { name: 'apply', label: '工号申请', icon: 'EditPen' },
+  { name: 'event', label: '事件单', icon: 'Tickets' },
+  { name: 'records', label: '工号记录', icon: 'Files' },
+  { name: 'event-records', label: '事件记录', icon: 'List' },
+  { name: 'users', label: '账号管理', icon: 'Setting' },
+]
+
+/** 当前角色可见的菜单；未登录按访客处理 */
+const visibleMenus = computed(() =>
+  MENUS.filter((item) => canAccess(auth.role as UserRole | '', item.name)),
+)
+
+function navigate(name: string) {
+  router.push({ name })
 }
 
-function goRecords() {
-  navigate('records')
+function onAuthRequired(event: Event) {
+  const detail = (event as CustomEvent<{ redirect?: string }>).detail
+  // 令牌失效（401）会清掉令牌，这里同步重置身份状态，避免菜单仍显示登录态
+  resetAuth()
+  pendingRedirect.value = detail?.redirect ?? ''
+  loginVisible.value = true
 }
 
-function goEventRecords() {
-  navigate('event-records')
+function onAuthDenied() {
+  ElMessage.warning('当前账号无权访问该页面')
 }
 
 function onLoginSuccess() {
   loginVisible.value = false
-  // 切换记录页前强制重建组件，避免 401 时的旧数据残留
-  recordsKey.value += 1
-  if (pendingTarget.value) {
-    active.value = pendingTarget.value
-    pendingTarget.value = ''
+  const target = pendingRedirect.value
+  pendingRedirect.value = ''
+  if (target && canAccess(auth.role, target)) {
+    router.push({ name: target })
   }
 }
 
 function onLoginCancel() {
   loginVisible.value = false
-  // 登录取消时退回申请页，不展示无权限的记录页
-  if (isRecordView(active.value)) {
-    active.value = 'apply'
-  }
-  pendingTarget.value = ''
+  pendingRedirect.value = ''
 }
 
-function onAuthRequired(): void {
-  // 只有在记录页（或正在进入记录页）时才弹登录框，避免申请页被无关 401 打扰
-  if (isRecordView(active.value) || pendingTarget.value) {
-    loginVisible.value = true
-  }
+function onLogout() {
+  logout()
+  router.push({ name: 'apply' })
 }
 
 onMounted(() => {
-  window.addEventListener('admin-auth-required', onAuthRequired)
-  // 若本地存有令牌，先验证有效性；失效则由拦截器触发登录
-  if (network.getToken()) {
-    verifyAdmin().catch(() => {
-      if (isRecordView(active.value)) active.value = 'apply'
-    })
-  }
+  window.addEventListener('auth-required', onAuthRequired)
+  window.addEventListener('auth-denied', onAuthDenied)
+  // 首屏校验令牌，决定菜单与用户态显示
+  if (!auth.ready) refreshIdentity()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('admin-auth-required', onAuthRequired)
+  window.removeEventListener('auth-required', onAuthRequired)
+  window.removeEventListener('auth-denied', onAuthDenied)
 })
 </script>
 
@@ -104,48 +92,39 @@ onUnmounted(() => {
         </div>
         <nav class="nav">
           <button
+            v-for="item in visibleMenus"
+            :key="item.name"
             class="nav-item"
-            :class="{ active: active === 'apply' }"
-            @click="navigate('apply')"
+            :class="{ active: $route.name === item.name }"
+            @click="navigate(item.name)"
           >
-            <el-icon><EditPen /></el-icon>
-            <span>工号申请</span>
-          </button>
-          <button
-            class="nav-item"
-            :class="{ active: active === 'event' }"
-            @click="navigate('event')"
-          >
-            <el-icon><Tickets /></el-icon>
-            <span>事件单</span>
-          </button>
-          <button
-            class="nav-item"
-            :class="{ active: active === 'records' }"
-            @click="navigate('records')"
-          >
-            <el-icon><Files /></el-icon>
-            <span>工号记录</span>
-          </button>
-          <button
-            class="nav-item"
-            :class="{ active: active === 'event-records' }"
-            @click="navigate('event-records')"
-          >
-            <el-icon><List /></el-icon>
-            <span>事件记录</span>
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
           </button>
         </nav>
+        <div class="user-area">
+          <span v-if="auth.loggedIn" class="user-info">
+            {{ auth.username }} · {{ auth.roleLabel }}
+          </span>
+          <div class="user-actions">
+            <ThemeSettings />
+            <el-button v-if="auth.loggedIn" size="small" @click="onLogout">
+              退出
+            </el-button>
+            <el-button v-else size="small" type="primary" @click="loginVisible = true">
+              登录
+            </el-button>
+          </div>
+        </div>
       </div>
     </header>
 
     <main class="app-main">
-      <Transition name="fade" mode="out-in">
-        <ApplyForm v-if="active === 'apply'" key="apply" @submitted="goRecords" />
-        <EventForm v-else-if="active === 'event'" key="event" @submitted="goEventRecords" />
-        <RecordList v-else-if="active === 'records'" :key="`records-${recordsKey}`" />
-        <EventRecordList v-else :key="`event-records-${recordsKey}`" />
-      </Transition>
+      <router-view v-slot="{ Component }">
+        <Transition name="fade" mode="out-in">
+          <component :is="Component" />
+        </Transition>
+      </router-view>
     </main>
 
     <AdminLogin
@@ -169,6 +148,23 @@ onUnmounted(() => {
   opacity: 0;
 }
 
+.user-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-info {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+
 @media (max-width: 768px) {
   .header-inner {
     flex-wrap: wrap;
@@ -184,6 +180,11 @@ onUnmounted(() => {
     justify-content: center;
     padding: 7px 4px;
     gap: 3px;
+  }
+
+  .user-area {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 </style>

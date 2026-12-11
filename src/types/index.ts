@@ -66,14 +66,21 @@ export interface PaginatedResult<T> {
   total: number
 }
 
+export type UserRole = 'admin' | 'specialist' | 'user'
+
 export interface AdminLoginResult {
   token: string
   username: string
+  role: UserRole
+  role_label: string
   expires_in: number
 }
 
 export interface AdminVerifyResult {
   valid: boolean
+  username: string
+  role: UserRole
+  role_label: string
 }
 
 export interface ChangePasswordResult {
@@ -83,4 +90,37 @@ export interface ChangePasswordResult {
 
 export interface DeleteResult {
   success: boolean
+}
+
+/** 账号管理 */
+export interface ManagedUser {
+  id: number
+  username: string
+  role: UserRole
+  role_label: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface UserCreatePayload {
+  username: string
+  password: string
+  role: UserRole
+}
+
+export interface UserUpdatePayload {
+  role?: UserRole
+  is_active?: boolean
+}
+
+/** 首页统计：最近一周工号申请量与事件单量 */
+export interface OverviewStats {
+  dates: string[]
+  labels: string[]
+  applications: number[]
+  events: number[]
+  total_applications: number
+  total_events: number
+  days: number
 }

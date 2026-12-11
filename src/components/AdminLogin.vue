@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { adminLogin } from '../api'
 import { network } from '../network/NetWork'
+import { setIdentity } from '../auth'
 
 const emit = defineEmits<{
   (event: 'success'): void
@@ -16,7 +17,7 @@ const succeeded = ref(false)
 const form = ref({ username: '', password: '' })
 
 const rules: FormRules = {
-  username: [{ required: true, message: '请输入管理员账号', trigger: 'blur' }],
+  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
@@ -32,7 +33,8 @@ async function submit() {
   try {
     const result = await adminLogin(form.value.username, form.value.password)
     network.setToken(result.token)
-    ElMessage.success('管理员登录成功')
+    setIdentity(result.username, result.role, result.role_label)
+    ElMessage.success(`登录成功，身份：${result.role_label}`)
     succeeded.value = true
     visible.value = false
     emit('success')
@@ -55,14 +57,14 @@ function onClosed() {
 <template>
   <el-dialog
     v-model="visible"
-    title="管理员登录"
+    title="账号登录"
     width="90%"
     style="max-width: 420px"
     :close-on-click-modal="false"
     :show-close="false"
     @closed="onClosed"
   >
-    <p class="login-hint">查看工号记录与事件记录需要管理员验证。</p>
+    <p class="login-hint">支持管理员、科室专员、普通用户登录，登录后按账号角色开放对应功能；未登录仅可使用工号申请。</p>
     <el-form
       ref="formRef"
       :model="form"
@@ -71,7 +73,7 @@ function onClosed() {
       :disabled="loading"
       @submit.prevent="submit"
     >
-      <el-form-item label="管理员账号" prop="username">
+      <el-form-item label="账号" prop="username">
         <el-input
           v-model="form.username"
           placeholder="请输入账号"

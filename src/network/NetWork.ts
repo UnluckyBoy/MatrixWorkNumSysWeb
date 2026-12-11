@@ -38,7 +38,7 @@ class NetWork {
         if (status === 401) {
           // 令牌无效/过期时清除，并通知页面弹出登录框
           this.clearToken()
-          window.dispatchEvent(new CustomEvent('admin-auth-required'))
+          window.dispatchEvent(new CustomEvent('auth-required'))
         }
         const detail = error.response?.data?.detail
         const message =

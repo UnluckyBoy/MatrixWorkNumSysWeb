@@ -9,6 +9,7 @@ export default defineConfig({
   root,
   plugins: [vue()],
   server: {
+    // allowedHosts:['60ddfd68.r3.cpolar.top'],
     host: '0.0.0.0',
     port: 9529,
     strictPort: true,

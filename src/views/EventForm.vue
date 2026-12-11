@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import type { FormInstance, FormRules } from 'element-plus'
 import { submitEvent, eventPdfUrl } from '../api'
+import { auth, canAccess } from '../auth'
 import SignaturePad from '../components/SignaturePad.vue'
 import { phoneRules } from '../utils/validation'
 import type { EventForm, EventSubmissionResult, SignatureKind } from '../types'
 
-const emit = defineEmits<{
-  (event: 'submitted'): void
-}>()
+const router = useRouter()
+
+/** 记录页为管理员专属，仅对有权限的角色显示入口 */
+const canViewRecords = computed(() => canAccess(auth.role, 'event-records'))
 
 const formRef = ref<FormInstance | null>(null)
 const loading = ref(false)
@@ -95,7 +98,7 @@ function downloadPdf() {
 
 function goRecords() {
   successVisible.value = false
-  emit('submitted')
+  router.push({ name: 'event-records' })
 }
 </script>
 
@@ -233,7 +236,9 @@ function goRecords() {
       </div>
       <template #footer>
         <el-button @click="downloadPdf">下载 PDF</el-button>
-        <el-button type="primary" @click="goRecords">查看事件记录</el-button>
+        <el-button v-if="canViewRecords" type="primary" @click="goRecords">
+          查看事件记录
+        </el-button>
       </template>
     </el-dialog>
   </div>

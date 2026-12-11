@@ -2,4 +2,5 @@
 export * from './application'
 export * from './event'
 export * from './admin'
+export * from './stats'
 export { network } from '../network/NetWork'

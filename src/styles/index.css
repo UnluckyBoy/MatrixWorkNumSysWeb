@@ -361,7 +361,7 @@ body {
 .signature-canvas {
   width: 100%;
   height: 180px;
-  border: 1px solid #d5dee8;
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
   display: block;
@@ -490,3 +490,96 @@ body {
     height: 200px;
   }
 }
+
+/* 深色模式：覆盖自定义布局的浅色硬编码，Element Plus 组件由 dark/css-vars.css 负责 */
+html.dark {
+  --ink: #e5e7eb;
+  --muted: #9ca3af;
+  --line: #3a4149;
+  --page: #14171c;
+}
+
+html.dark body {
+  background: var(--page);
+  color: var(--ink);
+}
+
+html.dark .app-header {
+  background: #1d2229;
+  border-bottom-color: #2f3741;
+}
+
+html.dark .brand-title {
+  color: var(--ink);
+}
+
+html.dark .nav {
+  background: #262c34;
+}
+
+html.dark .nav-item {
+  color: #b7c0cd;
+}
+
+html.dark .nav-item:hover {
+  color: var(--el-color-primary-light-5);
+}
+
+html.dark .nav-item.active {
+  background: #343d48;
+  color: var(--el-color-primary-light-3);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .page-card,
+html.dark .record-card {
+  background: #1d2229;
+  border-color: var(--line);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+html.dark .page-heading,
+html.dark .section-title,
+html.dark .detail-item-value,
+html.dark .record-card-name {
+  color: var(--ink);
+}
+
+html.dark .section-block + .section-block,
+html.dark .form-actions,
+html.dark .detail-signatures {
+  border-color: var(--line);
+}
+
+html.dark .success-no {
+  background: #232d3d;
+  border-color: #34455e;
+  color: var(--el-color-primary-light-3);
+}
+
+html.dark .signature-field {
+  border-color: #4b5563;
+  background: #232a33;
+}
+
+html.dark .signature-field.filled {
+  border-color: #3f4a57;
+  background: #1d2229;
+}
+
+html.dark .signature-field:hover {
+  background: #2a323c;
+}
+
+/* 签名画布保持白底，便于书写与导出 */
+html.dark .signature-hint,
+html.dark .signature-missing,
+html.dark .app-footer {
+  color: var(--muted);
+}
+
+html.dark .theme-popover {
+  background: #262c34;
+  border-color: #3a4149;
+}
+
